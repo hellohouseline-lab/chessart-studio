@@ -17,6 +17,8 @@ export * from "./random";
 export * from "./themes";
 export * from "./canvas";
 export * from "./svg";
+export * from "./poster";
+export { fitText, measureText, SYNE, wrapText } from "./text";
 export type { ArtStyle, LensShape, Mark, Scene, StyleOptions } from "./scene";
 export { FLOWER_KEY, flowerNames } from "./styles/flowers";
 

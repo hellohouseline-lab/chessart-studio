@@ -21,7 +21,14 @@ const n = (v: number) => Math.round(v * 100) / 100;
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
 
 export function sceneToSVG(scene: Scene, opts: SvgOptions): string {
-  const { rect, width, height } = opts;
+  const { width, height } = opts;
+  const { defs, body } = sceneMarkup(scene, opts);
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><defs>${defs.join("")}</defs>${body.join("")}</svg>`;
+}
+
+// The board and art as SVG fragments, for layouts that place it among other things (see poster.ts).
+export function sceneMarkup(scene: Scene, opts: BoardOptions & { idPrefix?: string }): { defs: string[]; body: string[] } {
+  const { rect } = opts;
   const { theme } = scene;
   const unit = rect.size / 9;
   const id = opts.idPrefix ?? "ca";
@@ -33,10 +40,7 @@ export function sceneToSVG(scene: Scene, opts: SvgOptions): string {
     const box = `x="${n(rect.x)}" y="${n(rect.y)}" width="${n(rect.size)}" height="${n(rect.size)}"`;
     body.push(`<rect ${box} fill="${theme.background}"/>`);
     if (theme.texture === "paper") {
-      // Resolution-independent grain, so print files stay crisp at any size.
-      defs.push(
-        `<filter id="${id}paper" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="${n(900 / rect.size)}" numOctaves="3" seed="7"/><feColorMatrix type="matrix" values="0 0 0 0 0.43 0 0 0 0 0.36 0 0 0 0 0.26 0.28 0 0 0 -0.11"/></filter>`,
-      );
+      defs.push(paperFilter(`${id}paper`, rect.size));
       body.push(`<rect ${box} filter="url(#${id}paper)"/>`);
     }
   }
@@ -68,8 +72,13 @@ export function sceneToSVG(scene: Scene, opts: SvgOptions): string {
     const ops = scene.style.paint(scene.shapes[index]!, rect, t, scene);
     ops.forEach((op, j) => body.push(opToSVG(op, `${id}${index}${j ? `-${j}` : ""}`, defs, id, blurs)));
   }
+  return { defs, body };
+}
 
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><defs>${defs.join("")}</defs>${body.join("")}</svg>`;
+// Resolution-independent paper grain, so print files stay crisp at any size. Drawn as a rect with
+// filter="url(#id)" over the background; the frequency follows the art's size, not the sheet's.
+export function paperFilter(id: string, artSize: number): string {
+  return `<filter id="${id}" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="${n(900 / artSize)}" numOctaves="3" seed="7"/><feColorMatrix type="matrix" values="0 0 0 0 0.43 0 0 0 0 0.36 0 0 0 0 0.26 0.28 0 0 0 -0.11"/></filter>`;
 }
 
 // Gradients go into <defs>; solid colours are inlined.
