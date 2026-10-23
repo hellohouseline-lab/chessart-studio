@@ -46,7 +46,20 @@ npm run build:site   # both, assembled into site/ the way GitHub Pages serves th
 
 # Full-resolution PNGs of the classic games in every style (or pick one), via resvg, the print engine:
 npm run snapshot -w @chessart/render -- --out snapshots --style pressed-flowers --size 1600
+
+# A poster or apparel print file, as the shop will print it:
+npm run poster -w @chessart/render -- --out posters --game "The Opera Game" --style pressed-flowers --size 18x24 --custom "Our first game, Paris 2019"
+npm run poster -w @chessart/render -- --out posters --style brush-strokes --size 24x36 --dpi 150
+npm run poster -w @chessart/render -- --out posters --apparel black --area 1800x2400
 ```
+
+## Print layouts
+
+One SVG serves as both the shop preview and the full-size print file. Both layouts are in `packages/render/src/poster.ts`.
+
+- **`posterToSVG(scene, opts)`** lays out a poster in the composition of the original 12 × 16 prints. The art's eight squares span the text width. Below them are the title, the place and year, and the players with their ●/○ markers. An optional personal line follows ("Our first game, Paris 2019"), then the moves, the colour key and the logo. It works at 3:4 (12 × 16 and 18 × 24 in) and 2:3 (24 × 36 in), at any pixel size: `posterPixels("12x16")` gives 3600 × 4800, and `{ width, ratio }` sizes a preview. Everything scales with the width. Long titles shrink to fit, wrap onto two lines rather than drop below the subtitle's size, and are only cut short as a last resort. Long games shrink their moves to fit. `posterText(game)` fills the text from the PGN tags. The shop can override any of it.
+- **`artToSVG(scene, { width, height })`** draws the art alone, on a transparent background, sized to a garment's print area. Build the scene with `theme: garmentTheme("black")` (dark art) or `garmentTheme("white")` (light art).
+- **Fonts:** text is set in Syne, referenced by family name. On the server, render with `new Resvg(svg, { font: resvgFontOptions() })` from `@chessart/render/fonts`, which loads the committed static Syne files (see `packages/render/fonts/README.md`). In the browser, load Syne on the page (Google Fonts) and put the SVG inline. An `<img>` can't use page fonts. Text is measured with Syne's own advance widths (`src/fontMetrics.ts`), so fitting is identical in both places.
 
 ## Live viewer
 
