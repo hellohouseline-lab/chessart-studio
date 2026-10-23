@@ -3,7 +3,7 @@
 //     [--style classic-arcs] [--theme dark] [--palette classic]
 //     [--size 12x16|18x24|24x36] [--dpi 300] [--ratio 3:4|2:3 --width 1200]
 //     [--title …] [--subtitle …] [--custom "Our first game, Paris 2019"]
-//     [--legend false] [--labels false] [--logo false] [--progress 20]
+//     [--legend false] [--logo false] [--labels true] [--progress 20]
 //     [--apparel black|white] [--area 1800x2400]
 // Defaults: The Immortal Game, the style's own look, 12x16 at 300 dpi. --apparel renders the art alone
 // on a transparent background at the print area's size (default 12 × 16 in at 150 dpi).
@@ -73,7 +73,7 @@ if (apparel) {
     width,
     height,
     legend: flag("legend"),
-    labels: flag("labels"),
+    labels: args.get("labels") === "true",
     logo: flag("logo"),
     progress,
   });

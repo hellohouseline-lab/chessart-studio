@@ -1,10 +1,11 @@
-import { SYNE_ADVANCES, SYNE_CAP_HEIGHT, SYNE_CHARS } from "./fontMetrics";
+import { SYNE_ADVANCES, SYNE_ASCENT, SYNE_CAP_HEIGHT, SYNE_CHARS } from "./fontMetrics";
 
 // Text measured with Syne's own advance widths (fontMetrics.ts), so layouts fit text the same way in
 // the browser and on the print server. Kerning is ignored, which slightly overestimates: safe for fitting.
 
 export const SYNE = "Syne, Helvetica, Arial, sans-serif";
 export const CAP_HEIGHT = SYNE_CAP_HEIGHT;
+export const ASCENT = SYNE_ASCENT;
 
 const tables = new Map<number, Map<string, number>>();
 

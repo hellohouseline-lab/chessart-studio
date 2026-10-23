@@ -14,32 +14,38 @@ import {
   splitPgns,
 } from "../src/index";
 import { resvgFontOptions, syneFontFiles } from "../src/fonts";
+import { LOGO_RATIO } from "../src/logo";
 
 const immortal = parseGame(classicGames["The Immortal Game"]!);
 const scene = buildScene(immortal);
 const details = { ...posterText(immortal), title: "The Immortal Game" };
+const MARGIN = 0.07;
 
 interface Text {
   x: number;
   y: number;
   weight: number;
   size: number;
+  fill: string;
   anchor: string;
   value: string;
 }
 
-// Every line of poster text (board labels sit in a <g> and aren't matched).
+// Every line of poster text (board labels, when on, sit in a <g> and aren't matched).
 function texts(svg: string): Text[] {
-  const re = /<text x="([\d.]+)" y="([\d.]+)" font-family="[^"]*" font-weight="(\d+)" font-size="([\d.]+)" fill="[^"]*"(?: text-anchor="(\w+)")?>([^<]*)<\/text>/g;
+  const re = /<text x="([\d.]+)" y="([\d.]+)" font-family="[^"]*" font-weight="(\d+)" font-size="([\d.]+)" fill="([^"]*)"(?: text-anchor="(\w+)")?>([^<]*)<\/text>/g;
   return [...svg.matchAll(re)].map((m) => ({
     x: Number(m[1]),
     y: Number(m[2]),
     weight: Number(m[3]),
     size: Number(m[4]),
-    anchor: m[5] ?? "start",
-    value: m[6]!.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&amp;/g, "&"),
+    fill: m[5]!,
+    anchor: m[6] ?? "start",
+    value: m[7]!.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&amp;/g, "&"),
   }));
 }
+
+const right = (t: Text) => (t.anchor === "end" ? t.x : t.x + measureText(t.value, t.weight, t.size));
 
 const size = (svg: string) => {
   const m = /^<svg [^>]*width="(\d+)" height="(\d+)" viewBox="0 0 (\d+) (\d+)"/.exec(svg)!;
@@ -73,13 +79,27 @@ describe("poster sizes", () => {
     });
   });
 
-  it("gives a 2:3 sheet's extra height to the margins, not the art", () => {
-    const art = (svg: string) => Math.max(...[...svg.matchAll(/<path d="([^"]+)"/g)].flatMap((m) => [...m[1]!.matchAll(/-?\d+(\.\d+)?/g)].map((v) => Number(v[0]))));
+  it("pins the header to the top and the footer to the bottom on a 2:3 sheet", () => {
     const t34 = texts(posterToSVG(scene, { ...details, width: 900 }));
     const t23 = texts(posterToSVG(scene, { ...details, width: 900, ratio: "2:3" }));
-    expect(t23[0]!.size).toBe(t34[0]!.size);
-    expect(t23[0]!.y - t34[0]!.y).toBeCloseTo(150, 0); // the text block stays anchored to the bottom
-    expect(art(posterToSVG(scene, { ...details, width: 900, labels: false }))).toBeLessThan(900 * 1.05);
+    const y = (all: Text[], value: string) => all.find((t) => t.value === value)!.y;
+    expect(y(t23, "The Immortal Game")).toBe(y(t34, "The Immortal Game"));
+    expect(y(t23, "London, 1851")).toBe(y(t34, "London, 1851"));
+    for (const value of ["Adolf Anderssen", "23. Be7#", "Captures"]) expect(y(t23, value) - y(t34, value)).toBeCloseTo(150, 0);
+  });
+
+  it("matches the reference layout at 3:4", () => {
+    // mockup-composite.py poster(): Pillow places text by the top of its line box; Syne's ascent is 0.925 em.
+    const W = 1000;
+    const all = texts(posterToSVG(scene, { ...details, width: W }));
+    const at = (value: string) => all.find((t) => t.value === value)!;
+    expect(at("The Immortal Game")).toMatchObject({ x: 70, y: 70 + 0.925 * 50, size: 50, weight: 700 });
+    expect(at("London, 1851")).toMatchObject({ x: 70, size: 29 });
+    expect(at("London, 1851").y).toBeCloseTo(70 + 62 + 0.925 * 29, 1);
+    // Art from 185 to 1045, players 30 below it.
+    expect(at("Adolf Anderssen").y).toBeCloseTo(1075 + 0.925 * 29, 0);
+    expect(at("Lionel Kieseritzky").y - at("Adolf Anderssen").y).toBeCloseTo(37.7, 1);
+    expect(at("23. Be7#")).toMatchObject({ x: 930, anchor: "end", weight: 700, size: 50 });
   });
 });
 
@@ -88,41 +108,57 @@ describe("poster text", () => {
   const all = texts(svg);
   const find = (value: string) => all.find((t) => t.value === value);
 
-  it("reads title, place and year, players and moves from the game", () => {
-    expect(posterText(immortal)).toMatchObject({ subtitle: "London, 1851", white: "Adolf Anderssen", black: "Lionel Kieseritzky" });
-    expect(posterText(parseGame(classicGames["Game of The Century"]!)).subtitle).toBe("New York, 1956");
+  it("reads place and year, players, final move and moves from the game", () => {
+    expect(posterText(immortal)).toMatchObject({ subtitle: "London, 1851", white: "Adolf Anderssen", black: "Lionel Kieseritzky", finalMove: "23. Be7#" });
+    expect(posterText(parseGame(classicGames["Game of The Century"]!))).toMatchObject({ subtitle: "New York, 1956", finalMove: "41… Rc2#" });
     expect(posterText(immortal).moves).toMatch(/^1\. e4 e5 2\. f4 exf4 3\. Bc4 Qh4\+ .* 23\. Be7# 1-0$/);
     expect(posterText(parseGame('[White "A"]\n[Black "B"]\n\n1. e4 *')).title).toBe("A v B");
   });
 
-  it("prints every line in Syne", () => {
-    expect(find("The Immortal Game")).toMatchObject({ weight: 700, anchor: "start" });
-    expect(find("London, 1851")).toMatchObject({ weight: 400 });
-    expect(find("Our first game, Paris 2019")).toBeDefined();
-    expect(find("Adolf Anderssen")).toMatchObject({ anchor: "end" });
-    expect(find("Lionel Kieseritzky")).toMatchObject({ anchor: "end" });
-    for (const label of ["White", "Black", "O-O and O-O-O", "Captures"]) expect(find(label), label).toBeDefined();
-    const moves = all.filter((t) => t.weight === 400 && /\d+\. /.test(t.value)).map((t) => t.value);
-    expect(moves.join(" ")).toBe(posterText(immortal).moves);
-    expect(svg.match(/font-family="Syne, /g)!.length).toBe(all.length + 1); // + the board labels
+  it("sets every line in Syne, secondary text in a softer ink", () => {
+    expect(find("The Immortal Game")).toMatchObject({ weight: 700, fill: "#FFFFFF" });
+    expect(find("London, 1851")).toMatchObject({ weight: 400, fill: "#A6A6A6" });
+    expect(find("Our first game, Paris 2019")).toMatchObject({ weight: 400, fill: "#FFFFFF" });
+    expect(find("Adolf Anderssen")).toMatchObject({ anchor: "start", weight: 400 });
+    expect(find("Lionel Kieseritzky")).toMatchObject({ anchor: "start", weight: 400 });
+    expect(find("23. Be7#")).toMatchObject({ anchor: "end", weight: 700 });
+    for (const label of ["White", "Black", "Castling", "Captures"]) expect(find(label), label).toBeDefined();
+    const moves = all.filter((t) => t.fill === "#A6A6A6" && t !== find("London, 1851"));
+    expect(moves.map((t) => t.value).join(" ")).toBe(posterText(immortal).moves);
+    expect(svg.match(/font-family="Syne, /g)!.length).toBe(all.length);
   });
 
-  it("marks White ○/● and Black in their pieces' colours", () => {
-    const markers = [...svg.matchAll(/<circle [^>]*fill="(#\w+)"/g)].map((m) => m[1]);
-    expect(markers).toEqual(["#FFFFFF", "#000000"]);
+  it("marks White and Black with dots in their pieces' colours (●/○)", () => {
+    const markers = [...svg.matchAll(/<circle [^>]*fill="(#\w+)" stroke="(#\w+)"/g)].map((m) => [m[1], m[2]]);
+    expect(markers).toEqual([
+      ["#FFFFFF", "#FFFFFF"],
+      ["#000000", "#FFFFFF"],
+    ]);
   });
 
-  it("puts the title, place and year above the moves, the moves above the legend", () => {
-    const moves = all.find((t) => t.value.startsWith("1. e4"))!;
-    expect(find("The Immortal Game")!.y).toBeLessThan(find("London, 1851")!.y);
-    expect(find("London, 1851")!.y).toBeLessThan(find("Our first game, Paris 2019")!.y);
-    expect(find("Our first game, Paris 2019")!.y).toBeLessThan(moves.y);
-    expect(moves.y).toBeLessThan(find("Captures")!.y);
+  it("stacks title, place and year, personal line, then players, moves and key", () => {
+    const order = ["The Immortal Game", "London, 1851", "Our first game, Paris 2019", "Adolf Anderssen", "Lionel Kieseritzky", "Captures"];
+    const ys = order.map((v) => find(v)!.y);
+    expect([...ys].sort((a, b) => a - b)).toEqual(ys);
+    const firstMove = all.find((t) => t.value.startsWith("1. e4"))!;
+    expect(firstMove.y).toBeGreaterThan(find("Lionel Kieseritzky")!.y);
+    expect(firstMove.y).toBeLessThan(find("Captures")!.y);
+  });
+
+  it("shows the flower key for Pressed Flowers", () => {
+    const flowers = texts(posterToSVG(buildScene(immortal, { style: "pressed-flowers", theme: "paper", palette: "botanical" }), { ...details, width: 1200 }));
+    const values = flowers.map((t) => t.value);
+    for (const v of ["Forget-me-not", "pawn", "Larkspur", "knight", "Tulip", "bishop", "Daisy", "rook", "Rose", "queen", "Sunflower", "king"]) {
+      expect(values, v).toContain(v);
+    }
+    expect(values).not.toContain("Castling");
+    for (const t of flowers) expect(right(t), t.value).toBeLessThanOrEqual(1200 * (1 - MARGIN) + 0.5);
   });
 
   it("escapes names and leaves out what isn't given", () => {
     const out = texts(posterToSVG(scene, { width: 900, title: "Tom & Jerry <3", white: "", black: undefined, legend: false }));
     expect(out.map((t) => t.value)).toEqual(["Tom & Jerry <3"]);
+    expect(posterToSVG(scene, { width: 900, white: "", black: "" })).not.toContain("<circle");
   });
 
   it("includes the logo unless asked not to, matching the background", () => {
@@ -133,11 +169,9 @@ describe("poster text", () => {
 });
 
 describe("fitting text", () => {
-  // Players' names start where the longest one ends, measured back from its right edge.
-  const titleRoom = (all: Text[]) => {
-    const players = all.filter((t) => t.anchor === "end");
-    return Math.min(...players.map((p) => p.x - measureText(p.value, p.weight, p.size)));
-  };
+  const W = 3600;
+  const titleRoom = W * (1 - MARGIN) - 0.075 * W * LOGO_RATIO - 0.03 * W;
+  const titles = (title: string) => texts(posterToSVG(scene, { ...details, title, width: W })).filter((t) => t.weight === 700 && t.anchor === "start");
 
   it("measures Syne as resvg draws it", () => {
     for (const [weight, value] of [
@@ -154,48 +188,48 @@ describe("fitting text", () => {
   });
 
   it("keeps a short title at full size", () => {
-    const all = texts(posterToSVG(scene, { ...details, width: 3600 }));
-    expect(all[0]!.size).toBeCloseTo(0.0238 * 3600, 1);
+    expect(titles("The Immortal Game")[0]!.size).toBe(0.05 * W);
   });
 
-  it("shrinks a long title to fit beside the players", () => {
-    const title = "The Annual Sicilian Najdorf Club Championship Final";
-    const all = texts(posterToSVG(scene, { ...details, title, width: 3600 }));
-    const line = all.find((t) => t.value === title)!;
-    expect(line.size).toBeLessThan(0.0238 * 3600);
-    expect(line.size).toBeGreaterThanOrEqual(0.0238 * 3600 * 0.7);
-    expect(line.x + measureText(line.value, 700, line.size)).toBeLessThan(titleRoom(all));
+  it("shrinks a long title to fit beside the logo", () => {
+    const title = "The Sicilian Najdorf Club Championship";
+    expect(measureText(title, 700, 0.05 * W)).toBeGreaterThan(titleRoom); // too wide at full size…
+    const [line, ...rest] = titles(title);
+    expect(rest).toHaveLength(0);
+    expect(line!.size).toBeLessThan(0.05 * W);
+    expect(line!.size).toBeGreaterThanOrEqual(0.05 * W * 0.7);
+    expect(right(line!)).toBeLessThanOrEqual(titleRoom + 0.5);
   });
 
-  it("wraps a very long title onto two lines rather than shrink it below the subtitle", () => {
+  it("wraps a very long title onto two lines rather than shrink it to nothing", () => {
     const title = "The Extraordinarily Long and Winding Championship Decider of the Summer Club Tournament";
-    const all = texts(posterToSVG(scene, { ...details, title, width: 3600 }));
-    const lines = all.filter((t) => t.weight === 700);
+    const all = texts(posterToSVG(scene, { ...details, title, width: W }));
+    const lines = all.filter((t) => t.weight === 700 && t.anchor === "start");
     expect(lines).toHaveLength(2);
     expect(lines.map((l) => l.value).join(" ")).toBe(title);
-    for (const l of lines) expect(l.x + measureText(l.value, 700, l.size)).toBeLessThan(titleRoom(all));
-    expect(lines[1]!.y).toBeLessThan(all.find((t) => t.value === "London, 1851")!.y);
+    for (const l of lines) expect(right(l)).toBeLessThanOrEqual(titleRoom + 0.5);
+    // The place and year move down under the second line.
+    expect(all.find((t) => t.value === "London, 1851")!.y - lines[1]!.y).toBeGreaterThan(0.029 * W);
   });
 
   it("cuts short what still won't fit", () => {
-    const title = "Supercalifragilisticexpialidocious".repeat(4);
-    const all = texts(posterToSVG(scene, { ...details, title, width: 3600 }));
-    const line = all.find((t) => t.weight === 700)!;
-    expect(line.value.endsWith("…")).toBe(true);
-    expect(line.x + measureText(line.value, 700, line.size)).toBeLessThan(titleRoom(all));
+    const [line] = titles("Supercalifragilisticexpialidocious".repeat(4));
+    expect(line!.value.endsWith("…")).toBe(true);
+    expect(right(line!)).toBeLessThanOrEqual(titleRoom + 0.5);
   });
 
-  it("fits a 205-move game's moves between the art and the legend", () => {
+  it("keeps a long game's moves to three lines, in smaller type, then cuts them short", () => {
     const round = splitPgns(readFileSync(new URL("./fixtures/broadcast-round-finished.pgn", import.meta.url), "utf8"));
     const long = round.map((pgn) => parseGame(pgn)).find((g) => g.moves.length === 205)!;
-    const W = 3600;
     const all = texts(posterToSVG(buildScene(long), { ...posterText(long), width: W }));
-    const moves = all.filter((t) => t.weight === 400 && t.anchor === "start" && t.size < 0.0134 * W && t.value !== "Captures");
-    expect(moves.length).toBeGreaterThan(4);
-    for (const m of moves) expect(m.x + measureText(m.value, 400, m.size)).toBeLessThanOrEqual(W * (1 - 0.0733) + 0.5);
-    // The title stays clear of the file letters (8.8 squares down the art frame).
-    const fileLetters = (0.0667 * W - (W * (1 - 2 * 0.0733)) / 16) + 8.8 * ((W * (1 - 2 * 0.0733)) / 8);
-    expect(all[0]!.y - all[0]!.size).toBeGreaterThan(fileLetters);
+    const moves = all.filter((t) => t.fill === "#A6A6A6" && /\d+\. /.test(t.value));
+    expect(moves).toHaveLength(3);
+    for (const m of moves) {
+      expect(m.size).toBeLessThan(0.0145 * W);
+      expect(m.size).toBeGreaterThanOrEqual(0.0145 * W * 0.6 - 0.01);
+      expect(right(m)).toBeLessThanOrEqual(W * (1 - MARGIN) + 0.5);
+    }
+    expect(moves[2]!.value.endsWith(" …")).toBe(true);
   });
 });
 
