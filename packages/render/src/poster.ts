@@ -35,10 +35,11 @@ export interface PosterText {
   title?: string;
   subtitle?: string; // place and year: "London, 1851"
   custom?: string; // a personal line for gifts, under the place and year: "Our first game, Paris 2019"
-  white?: string;
+  white?: string; // players' names, as in the PGN's White and Black tags
   black?: string;
-  finalMove?: string; // in bold beside the players: "23. Be7#", "41… Rc2#"
-  moves?: string; // the game's moves, under the players (see movetext)
+  whiteTitle?: string; // their titles from WhiteTitle / BlackTitle (GM, IM, WGM…), printed before the name
+  blackTitle?: string;
+  moves?: string; // the whole game, under the players (see movetext)
 }
 
 export interface PosterOptions extends PosterText {
@@ -54,33 +55,33 @@ export interface PosterOptions extends PosterText {
 
 const n = (v: number) => Math.round(v * 100) / 100;
 
-// The layout Matt chose (23 Oct 2026): the shop designer's header over his original prints' footer.
-// Fractions of the sheet's width; a "top" is the top of a line box (baseline − ascent), as in the
-// Pillow reference this matches (storefront session notes, mockup-composite.py, poster()).
+// The layout Matt chose (23 Oct 2026): the shop designer's header over his original prints' footer
+// (storefront session notes, mockup-composite.py, poster()). On review (24 Oct) he asked for a smaller
+// title and names, no final move, and the whole game rather than three lines of it.
+// Fractions of the sheet's width; a "top" is the top of a line box (baseline − ascent), as in Pillow.
 const P = {
   margin: 0.07,
-  title: 0.05,
+  title: 0.04,
   titleLine: 1.15, // line height when a long title wraps
-  subtitle: 0.029,
-  subtitleTop: 0.062, // title top → subtitle top
+  subtitle: 0.025,
+  subtitleTop: 0.05, // title top → subtitle top
   logo: 0.075, // logo height, top right
-  artTop: 0.115, // margin → art, under a one-line title
+  artTop: 0.098, // margin → art, under a one-line title
   footerGap: 0.03, // art → players
-  player: 0.029,
-  playerStep: 0.0377,
-  dot: 0.011, // marker radius
-  dotY: 0.017, // a player's top → its marker's centre
-  dotGap: 0.014,
-  finalMove: 0.05,
-  finalMoveTop: 0.0174, // players' top → final move's top
-  movesTop: 0.0934, // players' top → moves' top
+  player: 0.024,
+  playerStep: 0.0312,
+  dot: 0.009, // marker radius
+  dotY: 0.0141, // a player's top → its marker's centre
+  dotGap: 0.012,
+  movesTop: 0.0804, // players' top → moves' top
   moves: 0.0145,
   movesLine: 1.4,
-  movesLines: 3,
+  movesLines: 3, // the space kept for the moves; longer games shrink their type to fit it…
+  movesMin: 0.55, // …down to this fraction of the size, then take more lines
   keyGap: 0.016,
   key: 0.017,
   swatch: 0.016,
-  bottom: 0.067, // key → sheet bottom: what the reference leaves at 3:4, less a hair for rounded heights
+  bottom: 0.067, // key → sheet bottom
 };
 
 const FLOWER_PIECES: Array<[PieceType, string]> = [
@@ -93,7 +94,7 @@ const FLOWER_PIECES: Array<[PieceType, string]> = [
 ];
 
 // Title with place and year at the top left and the logo at the top right; the art, a square the full
-// width inside the margins; then the players with their ●/○ markers and the final move, the moves, and a
+// width inside the margins; then the players with their ●/○ markers, every move of the game, and a
 // colour key (the flower key for Pressed Flowers). Text scales with the sheet; long text shrinks to fit.
 // A taller sheet (2:3) centres the art between the pinned header and footer.
 export function posterToSVG(scene: Scene, opts: PosterOptions): string {
@@ -146,9 +147,24 @@ export function posterToSVG(scene: Scene, opts: PosterOptions): string {
     lineBase += s("subtitle") * 1.3;
   });
 
+  // Moves: the whole game, never cut. A long game sets them smaller to fit the usual three lines; a very
+  // long one, at the smallest size, takes more lines and the footer grows.
+  const movetext = opts.moves?.trim();
+  let movesSize = s("moves");
+  let moveLines: string[] = [];
+  if (movetext) {
+    moveLines = wrapText(movetext, 400, movesSize, textW);
+    for (let k = 0.95; moveLines.length > P.movesLines && k >= P.movesMin - 1e-9; k -= 0.05) {
+      movesSize = s("moves") * k;
+      moveLines = wrapText(movetext, 400, movesSize, textW);
+    }
+  }
+  const movesH = Math.max(P.movesLines * s("moves"), moveLines.length * movesSize) * P.movesLine;
+
   // Art between the header and the footer, which is pinned to the bottom. It's the full text width
-  // when there's room (always at 3:4 and 2:3), and shrinks on a squatter sheet or under a long header.
-  const footerH = s("movesTop") + P.movesLines * s("moves") * P.movesLine + s("keyGap") + s("key") * 1.2;
+  // when there's room (always at 3:4 and 2:3), and shrinks on a squatter sheet, under a long header or
+  // over a very long game.
+  const footerH = s("movesTop") + movesH + s("keyGap") + s("key") * 1.2;
   const artTop = left + s("artTop") + grown;
   const avail = H - artTop - s("footerGap") - footerH - s("bottom");
   const size = Math.max(0, Math.min(textW, avail));
@@ -166,14 +182,12 @@ export function posterToSVG(scene: Scene, opts: PosterOptions): string {
     );
   }
 
-  // Players, each marked by a dot in their pieces' colour outlined in the ink (●/○), and the final move.
-  const finalMove = opts.finalMove?.trim() ? fitText(opts.finalMove.trim(), 700, s("finalMove"), textW * 0.4, 0.6) : undefined;
-  if (finalMove) text(right, foot + s("finalMoveTop") + ASCENT * s("finalMove"), finalMove.text, finalMove.size, 700, fg, "end");
+  // Players, as named in the PGN, each marked by a dot in their pieces' colour outlined in the ink (●/○),
+  // with their title (GM, IM…) in bold before the name when the PGN has one.
   const nameX = left + 2 * s("dot") + s("dotGap");
-  const nameW = right - nameX - (finalMove ? measureText(finalMove.text, 700, finalMove.size) + 0.03 * W : 0);
   [
-    { name: opts.white?.trim(), fill: "#FFFFFF" },
-    { name: opts.black?.trim(), fill: "#000000" },
+    { name: opts.white?.trim(), title: opts.whiteTitle?.trim(), fill: "#FFFFFF" },
+    { name: opts.black?.trim(), title: opts.blackTitle?.trim(), fill: "#000000" },
   ].forEach((p, i) => {
     if (!p.name) return;
     const top = foot + i * s("playerStep");
@@ -181,32 +195,21 @@ export function posterToSVG(scene: Scene, opts: PosterOptions): string {
     out.push(
       `<circle cx="${n(left + r)}" cy="${n(top + s("dotY"))}" r="${n(r * (5 / 6))}" fill="${p.fill}" stroke="${fg}" stroke-width="${n(r / 3)}"/>`,
     );
-    const t = fitText(p.name, 400, s("player"), nameW, 0.6);
-    text(nameX, top + ASCENT * s("player"), t.text, t.size, 400, fg);
+    const base = top + ASCENT * s("player");
+    // Fit title and name together: shrink both, then cut the name short.
+    const titleAdvance = p.title ? measureText(`${p.title} `, 700, s("player")) : 0;
+    const fit = fitText(p.name, 400, s("player"), right - nameX - titleAdvance, 0.6);
+    const scale = fit.size / s("player");
+    if (p.title) text(nameX, base, p.title, fit.size, 700, fg);
+    text(nameX + titleAdvance * scale, base, fit.text, fit.size, 400, fg);
   });
 
-  // Moves: three lines, in smaller type for long games, then cut short.
-  const movetext = opts.moves?.trim();
-  if (movetext) {
-    let size = s("moves");
-    let lines = wrapText(movetext, 400, size, textW);
-    for (let k = 0.95; lines.length > P.movesLines && k > 0.59; k -= 0.05) {
-      size = s("moves") * k;
-      lines = wrapText(movetext, 400, size, textW);
-    }
-    if (lines.length > P.movesLines) {
-      lines = lines.slice(0, P.movesLines);
-      const words = lines[P.movesLines - 1]!.split(" ");
-      while (words.length > 1 && measureText(`${words.join(" ")} …`, 400, size) > textW) words.pop();
-      lines[P.movesLines - 1] = `${words.join(" ")} …`;
-    }
-    const top = foot + s("movesTop");
-    lines.forEach((line, i) => text(left, top + ASCENT * size + i * size * P.movesLine, line, size, 400, muted));
-  }
+  const movesTop = foot + s("movesTop");
+  moveLines.forEach((line, i) => text(left, movesTop + ASCENT * movesSize + i * movesSize * P.movesLine, line, movesSize, 400, muted));
 
   // Key: each colour with its palette gradient, or for Pressed Flowers, each piece's flower.
   if (opts.legend ?? true) {
-    const base = foot + s("movesTop") + P.movesLines * s("moves") * P.movesLine + s("keyGap") + ASCENT * s("key");
+    const base = movesTop + movesH + s("keyGap") + ASCENT * s("key");
     const flowers = scene.style.id === "pressed-flowers";
     const items: Array<{ label: string; extra?: string; stops?: Stops }> = flowers
       ? FLOWER_PIECES.map(([p, piece]) => ({ label: FLOWER_KEY[p].name, extra: piece }))
@@ -322,14 +325,13 @@ export function posterText(game: ArtGame): PosterText {
       ? new URL(site).hostname.replace(/^www\./, "")
       : site.replace(/\s+[A-Z]{3}$/, "").split(",")[0]!.trim()
     : undefined;
-  const last = game.moves[game.moves.length - 1];
-  const lastNum = moveNumbers(game).pop();
   return {
     title: white && black ? `${white} v ${black}` : tag("Event"),
     subtitle: [place, year].filter(Boolean).join(", ") || undefined,
     white,
     black,
-    finalMove: last ? `${lastNum}${last.side === "w" ? "." : "…"} ${last.san}` : undefined,
+    whiteTitle: tag("WhiteTitle"),
+    blackTitle: tag("BlackTitle"),
     moves: movetext(game),
   };
 }
