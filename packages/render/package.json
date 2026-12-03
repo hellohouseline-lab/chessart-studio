@@ -5,12 +5,15 @@
   "type": "module",
   "main": "src/index.ts",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./fonts": "./src/fonts.ts"
   },
   "scripts": {
     "test": "vitest run",
     "snapshot": "vite-node scripts/snapshot.ts --",
-    "key": "vite-node scripts/key.ts --"
+    "key": "vite-node scripts/key.ts --",
+    "poster": "vite-node scripts/poster.ts --",
+    "metrics": "vite-node scripts/metrics.ts"
   },
   "dependencies": {
     "chess.js": "^1.0.0"
