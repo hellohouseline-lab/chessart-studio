@@ -90,6 +90,7 @@ export interface BrushMark extends Mark {
   shade: number; // −0.1 … 0.1: each stroke's paint mixed a touch darker or lighter
   edge: number; // how strongly wet edges darken
   rook?: BrushMark; // castling: the rook's own stroke, painted with the king's
+  streak?: Pass & { color: string; lines: Array<[offset: number, from: number, to: number]> }; // captures: a band of the palette's second pigment, dragged in broken lines
 }
 
 const clamp = (x: number, a = 0, b = 1) => Math.max(a, Math.min(b, x));
@@ -280,6 +281,23 @@ function buildMark(move: ArtMove, index: number, palette: Palette): BrushMark {
     shade: rand.range(-0.1, 0.1),
     edge: rand.range(0.08, 0.22),
   };
+  // A capture picks up a little of a second pigment on the brush: a thin streak off-centre.
+  if (capture && palette.streak) {
+    const offset = rand.sign() * rand.range(0.06, 0.22);
+    const scale = rand.range(0.16, 0.3);
+    const from = rand.range(0.03, 0.2);
+    const to = rand.range(Math.max(dry, 0.45), end);
+    const lines: Array<[number, number, number]> = [];
+    for (let i = rand.int(3, 6); i > 0; i--) {
+      const across = offset + rand.range(-0.5, 0.5) * scale;
+      for (let at = from + rand.range(0, 0.1); at < to - 0.03; ) {
+        const stop = Math.min(to, at + rand.range(0.12, 0.4));
+        lines.push([across, at, stop]);
+        at = stop + rand.range(0.03, 0.12);
+      }
+    }
+    m.streak = { color: palette.streak, offset, scale, alpha: rand.range(0.35, 0.55), from, to, lines };
+  }
   return m;
 }
 
@@ -294,9 +312,10 @@ function paintMark(mark: BrushMark, rect: Rect, t: number): PaintOp[] {
   const reach = Math.min(t, mark.end);
   const from = px(mark.path.from);
   const to = px(mark.path.to);
-  // Paint thins out as the brush runs dry.
+  // Paint goes down light where the brush lands, deepens along the stroke and thins as it runs dry.
   const fading: GradientStops = [
-    [0, c0, 1],
+    [0, lighten(c0, 0.16), 1],
+    [mark.dry * 0.45, c0, 1],
     [mark.dry, mid, 1],
     [mark.end, c1, 0.35 + 0.4 * mark.load],
     [1, c1, 0.2],
@@ -348,6 +367,35 @@ function paintMark(mark: BrushMark, rect: Rect, t: number): PaintOp[] {
             : 0.32,
       cap: "round",
     });
+  }
+
+  // The capture's yellow lies over the red bristles, still wet, so it drags in broken lines.
+  const streak = mark.streak;
+  const streakEnd = streak ? Math.min(reach, streak.to) : 0;
+  if (streak && streakEnd > streak.from + 0.02) {
+    // Bright where the brush lands, blending into the red as it runs out.
+    const glaze = {
+      kind: "linear" as const,
+      from,
+      to,
+      stops: [
+        [0, streak.color, 1],
+        [streak.to * 0.6, streak.color, 0.85],
+        [streak.to, mix(streak.color, c0, 0.5), 0],
+        [1, c0, 0],
+      ] as GradientStops,
+    };
+    ops.push({
+      d: new PathBuilder(px).curve(outline(mark, streak.from, streakEnd, streak.offset, streak.scale), true).toString(),
+      fill: glaze,
+      opacity: streak.alpha,
+    });
+    const lines = new PathBuilder(px);
+    for (const [across, s0, s1] of streak.lines) {
+      const s1t = Math.min(s1, t);
+      if (s1t > s0 + 0.01) lines.line(bristleLine(mark, { offset: across } as Bristle, s0, s1t));
+    }
+    if (!lines.empty) ops.push({ d: lines.toString(), stroke: glaze, width: Math.max(0.6, 0.035 * mark.width * k), opacity: 0.55, cap: "round" });
   }
 
   // Frayed hairs escaping the edge.

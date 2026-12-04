@@ -166,6 +166,24 @@ describe("brush strokes", () => {
   });
 });
 
+describe("brush strokes: yellow streak", () => {
+  it("streaks the palette's second pigment through captures only, and only where the palette has one", () => {
+    const oils = buildScene(game, { style: "brush-strokes", palette: "oils" }).shapes as BrushMark[];
+    expect(oils.filter((m) => m.kind === "capture").every((m) => m.streak?.color === "#F5BE2A")).toBe(true);
+    expect(oils.filter((m) => m.kind !== "capture").every((m) => !m.streak)).toBe(true);
+    const ink = buildScene(game, { style: "brush-strokes", palette: "ink" }).shapes as BrushMark[];
+    expect(ink.every((m) => !m.streak)).toBe(true);
+  });
+
+  it("drags the streak in as the capture sweeps", () => {
+    const scene = buildScene(game, { style: "brush-strokes", palette: "oils" });
+    const mark = (scene.shapes as BrushMark[]).find((m) => m.streak)!;
+    const yellow = (t: number) => brushStrokes.paint(mark, rect, t, scene as Scene<BrushMark>).filter((op) => JSON.stringify(op).includes("#F5BE2A")).length;
+    expect(yellow(0.02)).toBe(0);
+    expect(yellow(1)).toBeGreaterThan(0);
+  });
+});
+
 describe("brush strokes: castling", () => {
   const castles = Object.values(classicGames).flatMap((pgn) => {
     const scene = buildScene(parseGame(pgn), { style: "brush-strokes" });

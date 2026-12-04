@@ -7,6 +7,7 @@ export interface Palette {
   black: Stops;
   capture: Stops;
   castle: Stops;
+  streak?: string; // a second pigment streaked through captures, where the palette has one
 }
 
 export const palettes: readonly Palette[] = [
@@ -71,6 +72,7 @@ export const palettes: readonly Palette[] = [
     black: ["#5A524B", "#17140F"],
     capture: ["#EE5A2C", "#B3172B"],
     castle: ["#7DB43F", "#14684A"],
+    streak: "#F5BE2A", // cadmium yellow
   },
   {
     id: "neon",
