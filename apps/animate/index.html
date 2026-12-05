@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#ffffff" />
-    <meta name="description" content="Turn any chess game into a video that draws itself, move by move. Paste a game or a Lichess link, pick a style, download an MP4. Free, no sign-up." />
+    <meta name="description" content="Turn any chess game into a video that draws itself, move by move. Paste a game, a Lichess link or your Chess.com username, pick a style, download an MP4. Free, no sign-up." />
     <title>ChessArt · Your chess game in motion</title>
     <link rel="canonical" href="https://chessart.me/" />
     <link rel="icon" href="./ChessArt_Logo_Black.png" />
@@ -72,6 +72,7 @@
                 <button type="button" role="tab" data-source="classic" aria-selected="true">Classic games</button>
                 <button type="button" role="tab" data-source="pgn" aria-selected="false">Paste PGN</button>
                 <button type="button" role="tab" data-source="lichess" aria-selected="false">Lichess link</button>
+                <button type="button" role="tab" data-source="chesscom" aria-selected="false">Chess.com</button>
               </div>
               <div id="source-classic" class="classics" role="tabpanel"></div>
               <div id="source-pgn" class="field" role="tabpanel" hidden>
@@ -84,6 +85,15 @@
                   <input id="lichess" type="url" placeholder="lichess.org/abcd1234" autocomplete="off" />
                   <button id="import" class="button" type="button">Import</button>
                 </div>
+              </div>
+              <div id="source-chesscom" class="field" role="tabpanel" hidden>
+                <label for="chesscomUser">Chess.com username</label>
+                <form id="chesscomForm" class="inline">
+                  <input id="chesscomUser" type="text" placeholder="e.g. hikaru" autocomplete="off" autocapitalize="off" spellcheck="false" />
+                  <button id="findChesscom" class="button" type="submit">Find games</button>
+                </form>
+                <p class="hint">Your recent games appear here. Or, on a Chess.com game, choose Share → PGN and paste it under Paste PGN.</p>
+                <div id="chesscomGames" class="classics"></div>
               </div>
               <p id="error" class="error" role="alert" hidden></p>
             </div>

@@ -17,6 +17,7 @@ import {
   themes,
   type ArtGame,
 } from "@chessart/render";
+import { chesscomGames, chesscomUser, describe, type FoundGame } from "./chesscom";
 import { FrameRenderer, type FrameSpec, type Logo } from "./compose";
 import { download, encodeMp4, encodePngZip, pickAvcCodec, writePngFolder, type ExportJob } from "./export";
 import { SIZES, type Aspect } from "./layout";
@@ -70,7 +71,7 @@ const STYLE_ORDER = [DEFAULT_STYLE, ...styles.filter((s) => s.id !== DEFAULT_STY
 const state = {
   game: parseGame(classicGames[firstClassic]!),
   classic: firstClassic as string | null, // which classic is loaded, if any
-  source: "classic" as "classic" | "pgn" | "lichess",
+  source: "classic" as "classic" | "pgn" | "lichess" | "chesscom",
   // Brush Strokes is the standard look (5 Dec 2026), on its own paper and oils.
   style: DEFAULT_STYLE.id,
   theme: DEFAULT_STYLE.defaults?.theme ?? "paper",
@@ -112,7 +113,8 @@ const known = (v?: string) => (v && !/^[?\-.]+$/.test(v) && !/^https?:/.test(v) 
 function defaultText(game: ArtGame, name?: string) {
   const t = game.tags;
   const event = known(t.Event);
-  const generic = !event || /^(rated|casual)\b/i.test(event);
+  // Lichess "Rated blitz game", Chess.com "Live Chess" / "Let's Play!" / "Daily": not real event names.
+  const generic = !event || /^(rated|casual|live chess|let'?s play|daily)\b/i.test(event);
   const title = name ?? (generic ? `${t.White ?? "White"} vs ${t.Black ?? "Black"}` : event);
   const place = known(t.Site)?.split(",")[0]?.replace(/\s+[A-Z]{3}$/, "");
   const year = /^\d{4}/.exec(t.Date ?? "")?.[0];
@@ -195,9 +197,10 @@ document.querySelectorAll<HTMLButtonElement>("[data-source]").forEach((tab) =>
   tab.addEventListener("click", () => {
     state.source = tab.dataset.source as typeof state.source;
     document.querySelectorAll<HTMLButtonElement>("[data-source]").forEach((t) => t.setAttribute("aria-selected", String(t === tab)));
-    for (const id of ["classic", "pgn", "lichess"]) $(`source-${id}`).hidden = id !== state.source;
+    for (const id of ["classic", "pgn", "lichess", "chesscom"]) $(`source-${id}`).hidden = id !== state.source;
     if (state.source === "pgn") $<HTMLTextAreaElement>("pgn").focus();
     if (state.source === "lichess") input("lichess").focus();
+    if (state.source === "chesscom") input("chesscomUser").focus();
   }),
 );
 
@@ -220,7 +223,12 @@ $("pgn").addEventListener("input", (e) => {
 
 $("import").addEventListener("click", async () => {
   const id = /lichess\.org\/([A-Za-z0-9]{8})/.exec(input("lichess").value)?.[1];
-  if (!id) return showError("Paste a Lichess game link, like lichess.org/abcd1234.");
+  if (!id)
+    return showError(
+      /chess\.com\//i.test(input("lichess").value)
+        ? "That's a Chess.com link. Use the Chess.com tab and type your username."
+        : "Paste a Lichess game link, like lichess.org/abcd1234.",
+    );
   try {
     const res = await fetch(`https://lichess.org/game/export/${id}?clocks=false&evals=false`, {
       headers: { Accept: "application/x-chess-pgn" },
@@ -233,6 +241,48 @@ $("import").addEventListener("click", async () => {
   } catch (e) {
     showError(e instanceof Error ? e.message : String(e));
   }
+});
+
+// Chess.com: a username lists recent games; tapping one loads it.
+let found: FoundGame[] = [];
+$("chesscomForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const typed = input("chesscomUser").value;
+  const user = chesscomUser(typed);
+  const list = $("chesscomGames");
+  if (!user) {
+    return showError(
+      /chess\.com\//i.test(typed)
+        ? "Chess.com game links can't be opened here. Type your username instead, or on the game choose Share → PGN and paste it under Paste PGN."
+        : "Type a Chess.com username, like hikaru.",
+    );
+  }
+  showError("");
+  const button = $<HTMLButtonElement>("findChesscom");
+  button.disabled = true;
+  button.textContent = "Finding…";
+  list.innerHTML = "";
+  try {
+    found = await chesscomGames(user);
+    list.innerHTML = found
+      .map((g, i) => {
+        const d = describe(g);
+        return `<button type="button" class="card" data-found="${i}" aria-pressed="false"><span class="name">${esc(d.headline)}</span><span class="meta">${esc(d.detail)}</span></button>`;
+      })
+      .join("");
+  } catch (err) {
+    showError(err instanceof Error ? err.message : String(err));
+  } finally {
+    button.disabled = false;
+    button.textContent = "Find games";
+  }
+});
+$("chesscomGames").addEventListener("click", (e) => {
+  const card = (e.target as HTMLElement).closest<HTMLElement>("[data-found]");
+  const g = card && found[Number(card.dataset.found)];
+  if (!g) return;
+  $<HTMLTextAreaElement>("pgn").value = g.pgn;
+  if (setGame(g.pgn)) document.querySelectorAll("#chesscomGames [data-found]").forEach((c) => c.setAttribute("aria-pressed", String(c === card)));
 });
 
 // A style switches to the theme and palette it was designed for; both stay changeable.
