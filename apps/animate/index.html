@@ -4,19 +4,33 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#ffffff" />
-    <meta name="description" content="Turn any chess game into a video that draws itself, move by move. Pick a style and format, then download an MP4." />
-    <title>ChessArt Animate · Your game in motion</title>
-    <link rel="icon" href="/ChessArt_Logo_Black.png" />
+    <meta name="description" content="Turn any chess game into a video that draws itself, move by move. Paste a game or a Lichess link, pick a style, download an MP4. Free, no sign-up." />
+    <title>ChessArt · Your chess game in motion</title>
+    <link rel="canonical" href="https://chessart.me/" />
+    <link rel="icon" href="./ChessArt_Logo_Black.png" />
+    <link rel="apple-touch-icon" href="./ChessArt_Logo_Black.png" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="ChessArt" />
+    <meta property="og:url" content="https://chessart.me/" />
+    <meta property="og:title" content="ChessArt · Your chess game in motion" />
+    <meta property="og:description" content="Paste any chess game and watch it draw itself, move by move. Download a video for Reels, TikTok or YouTube. Free, no sign-up." />
+    <meta property="og:image" content="https://chessart.me/og-image.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="The Immortal Game painted as ChessArt brush strokes" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="ChessArt · Your chess game in motion" />
+    <meta name="twitter:description" content="Paste any chess game and watch it draw itself, move by move. Free, no sign-up." />
+    <meta name="twitter:image" content="https://chessart.me/og-image.jpg" />
   </head>
   <body>
     <header class="nav">
-      <a class="brand" href="https://chessart.me"><img src="/ChessArt_Logo_Black.png" alt="" />ChessArt</a>
+      <a class="brand" href="https://chessart.me/"><img src="/ChessArt_Logo_Black.png" alt="" />ChessArt</a>
       <button id="menu" class="menu-button" type="button" aria-label="Menu" aria-expanded="false" aria-controls="mainNav">
         <svg class="icon-menu" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16" /><path d="M4 12h16" /><path d="M4 17h16" /></svg>
         <svg class="icon-close" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12" /><path d="M18 6L6 18" /></svg>
       </button>
       <nav id="mainNav" aria-label="Main">
-        <a href="https://chessart.me">Make art</a>
         <a href="./" aria-current="page">Animate</a>
         <a href="https://www.instagram.com/chessart.me" target="_blank" rel="noopener">Instagram</a>
         <a href="https://chessart.io">Shop</a>
@@ -167,6 +181,16 @@
         <div class="bar-row"><span id="progressFrames">Preparing…</span><span id="progressEta"></span></div>
         <p class="hint">Keep this tab open. The download starts as soon as it's ready.</p>
         <button id="cancel" class="button secondary small" type="button">Cancel</button>
+      </div>
+    </div>
+
+    <div class="overlay" id="done" hidden>
+      <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="doneTitle">
+        <h2 id="doneTitle">Your video is downloading</h2>
+        <p id="doneText">It's in your downloads. Free to post anywhere, no sign-up needed.</p>
+        <button id="still" class="button secondary" type="button" hidden>Download the finished art as an image</button>
+        <a id="shopLink" class="button primary shop-link" href="https://chessart.io/pages/create?utm_source=animate&amp;utm_medium=referral&amp;utm_campaign=animate" target="_blank" rel="noopener">Put this game on a poster, tee or hoodie</a>
+        <button id="doneClose" class="button secondary small" type="button">Close</button>
       </div>
     </div>
 

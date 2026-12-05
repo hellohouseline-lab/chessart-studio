@@ -18,7 +18,7 @@ import {
   type ArtGame,
 } from "@chessart/render";
 import { FrameRenderer, type FrameSpec, type Logo } from "./compose";
-import { download, encodeMp4, encodePngZip, writePngFolder, type ExportJob } from "./export";
+import { download, encodeMp4, encodePngZip, pickAvcCodec, writePngFolder, type ExportJob } from "./export";
 import { SIZES, type Aspect } from "./layout";
 import { durationOf, frameCount, perMoveFor, progressAt, type Timing } from "./timeline";
 
@@ -328,13 +328,15 @@ function rebuild() {
   input("length").value = String(state.length);
   $("lengthOut").textContent = fmtLength(total);
   $("pacing").textContent = `${t.perMove.toFixed(2)}s per move · finished art holds for ${state.hold}s`;
-  $("summary").textContent = `${frames} frames · ${spec.width} × ${spec.height} · ${state.fps} fps · about ${Math.round(total)} seconds. Made in your browser, nothing is uploaded. Works best in Chrome or Edge.`;
+  $("summary").textContent = `${frames} frames · ${spec.width} × ${spec.height} · ${state.fps} fps · about ${Math.round(total)} seconds. Made in your browser, nothing is uploaded. Free, no sign-up.${
+    mp4Supported === false ? " This browser can't make MP4 videos, so you'll get the finished art as an image. For the video, open chessart.me in Chrome or Edge." : ""
+  }`;
 
   const format = FORMATS.find((f) => f.aspect === state.aspect)!;
   $("gameChoice").textContent = state.title || "Your game";
   $("styleChoice").textContent = `${getStyle(state.style).name} · ${getTheme(state.theme).name} · ${getPalette(state.palette).name}`;
   $("formatChoice").textContent = `${format.aspect} ${format.use} · ${Math.round(total)}s`;
-  $("downloadChoice").textContent = `MP4 · ${spec.width} × ${spec.height}`;
+  $("downloadChoice").textContent = `${mp4Supported === false ? "Image" : "MP4"} · ${spec.width} × ${spec.height}`;
 
   const scrub = input("scrub");
   scrub.max = String(total);
@@ -431,7 +433,45 @@ const framesFolder = () => `${slug()}-${state.aspect.replace(":", "x")}-frames`;
 const makePngZip = (onProgress?: ExportJob["onProgress"], signal = new AbortController().signal) =>
   encodePngZip(job(pngSpec(), onProgress, signal), framesFolder());
 
-async function runExport(heading: string, work: (onProgress: ExportJob["onProgress"], signal: AbortSignal) => Promise<void>) {
+// null until checked; false where the browser can't encode H.264 (older Safari, some phones).
+let mp4Supported: boolean | null = null;
+
+// The finished art as one still frame: the fallback where MP4 can't be made.
+async function downloadStill() {
+  const spec = frameSpec();
+  const canvas = document.createElement("canvas");
+  canvas.width = spec.width;
+  canvas.height = spec.height;
+  new FrameRenderer(spec).render(canvas.getContext("2d")!, moves());
+  const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, "image/png"));
+  if (blob) download(blob, `${slug()}-${state.aspect.replace(":", "x")}.png`);
+}
+
+// After a download: what happened, the shop link, and the image fallback when the video failed.
+function showDone(kind: "video" | "still" | "failed", detail = "") {
+  const copy: [string, string] = {
+    video: ["Your video is downloading", "It's in your downloads. Free to post anywhere, no sign-up needed."],
+    still: ["Your image is downloading", "This browser can't make MP4 videos, so here is the finished art as an image. For the video, open chessart.me in Chrome or Edge."],
+    failed: ["The video didn't work", `${detail ? detail + " " : ""}You can download the finished art as an image instead, or try Chrome or Edge.`],
+  }[kind] as [string, string];
+  $("doneTitle").textContent = copy[0];
+  $("doneText").textContent = copy[1];
+  $("still").hidden = kind !== "failed";
+  $("done").hidden = false;
+  $("shopLink").focus();
+}
+$("doneClose").addEventListener("click", () => ($("done").hidden = true));
+$("still").addEventListener("click", async () => {
+  await downloadStill();
+  showDone("still");
+});
+window.addEventListener("keydown", (e) => e.key === "Escape" && ($("done").hidden = true));
+
+async function runExport(
+  heading: string,
+  work: (onProgress: ExportJob["onProgress"], signal: AbortSignal) => Promise<void>,
+  onError: (message: string) => void = showError,
+): Promise<boolean> {
   setPlaying(false);
   const ctrl = new AbortController();
   const started = performance.now();
@@ -458,18 +498,31 @@ async function runExport(heading: string, work: (onProgress: ExportJob["onProgre
       const left = done > 0 ? (elapsed / done) * (total - done) : 0;
       $("progressEta").textContent = done > 0 && done < total ? `About ${Math.max(1, Math.round(left))} seconds left` : "";
     }, ctrl.signal);
+    return true;
   } catch (e) {
-    if (!(e instanceof DOMException && e.name === "AbortError")) showError(e instanceof Error ? e.message : String(e));
+    if (!(e instanceof DOMException && e.name === "AbortError")) onError(e instanceof Error ? e.message : String(e));
+    return false;
   } finally {
     $("progress").hidden = true;
   }
 }
 
-const exportMp4 = () =>
-  runExport("Making your video", async (onProgress, signal) => {
-    const blob = await makeMp4(onProgress, signal);
-    download(blob, `${slug()}-${state.aspect.replace(":", "x")}.mp4`);
-  });
+async function exportMp4() {
+  const spec = frameSpec();
+  if (!(await pickAvcCodec(spec.width, spec.height, state.fps))) {
+    await downloadStill();
+    return showDone("still");
+  }
+  const ok = await runExport(
+    "Making your video",
+    async (onProgress, signal) => {
+      const blob = await makeMp4(onProgress, signal);
+      download(blob, `${slug()}-${state.aspect.replace(":", "x")}.mp4`);
+    },
+    (message) => showDone("failed", message),
+  );
+  if (ok) showDone("video");
+}
 
 $("exportMp4").addEventListener("click", exportMp4);
 $("exportMp4Mobile").addEventListener("click", exportMp4);
@@ -527,7 +580,7 @@ function loadLogo(src: string): Promise<Logo> {
 }
 
 // Scripting hook for testing exports without the download dialog (dev server only).
-if (import.meta.env.DEV) Object.assign(window, { __animate: { makeMp4, makePngZip, state, rebuild } });
+if (import.meta.env.DEV) Object.assign(window, { __animate: { makeMp4, makePngZip, state, rebuild, frameSpec, moves, FrameRenderer } });
 
 $<HTMLTextAreaElement>("pgn").value = classicGames[firstClassic]!;
 Object.assign(state, defaultText(state.game, CLASSICS[firstClassic]?.name));
@@ -535,6 +588,18 @@ input("title").value = state.title;
 input("subtitle").value = state.subtitle;
 rebuild();
 drawThumbnails();
+
+// Say up front when this browser can't make the video (the download then gives an image).
+pickAvcCodec(1080, 1920, 30).then((codec) => {
+  mp4Supported = codec !== null;
+  if (!mp4Supported) {
+    for (const id of ["exportMp4", "exportMp4Mobile"]) {
+      const label = [...$(id).childNodes].find((n) => n.nodeType === Node.TEXT_NODE && n.textContent!.trim());
+      if (label) label.textContent = " Download image";
+    }
+    rebuild();
+  }
+});
 
 // Redraw once the brand font and logos are in, so canvas text and logos use them.
 Promise.allSettled([

@@ -31,7 +31,7 @@ Colours follow the palette in every style: White, Black, captures, and castling.
 | --- | --- |
 | `packages/render` | The shared renderer: PGN → scene → canvas or SVG, with move-by-move drawing. Styles, themes and palettes live here. |
 | `apps/live` | Live exhibition viewer: a Lichess broadcast or game drawn as it is played. |
-| `apps/animate` | Marketing animation tool: PGN in, move-by-move MP4 and transparent PNG sequence out. Published at `/animate/`. |
+| `apps/animate` | Marketing animation tool: PGN in, move-by-move MP4 and transparent PNG sequence out. Published at the site root (`/animate/` forwards there). |
 
 The Classic Arcs geometry is ported from the original ChessArt generator (`chess-art/js/chessArt.js`, Jamie Leb). It's checked against the original print SVGs in `packages/render/test`.
 
@@ -110,7 +110,7 @@ The tool takes a classic game, a pasted PGN or a Lichess game link. You choose t
 
 ## Publishing
 
-Both tools are static sites. `.github/workflows/live-pages.yml` runs the tests, builds the site (`npm run build:site`) and publishes it to GitHub Pages on every push to `main`. The animation tool is at `/animate/` (the root forwards there) and the live viewer is at `/live/`. chessart.me carries copies of both at the same paths. One-time setup: in the repo, go to Settings → Pages → Source and choose **GitHub Actions**.
+Both tools are static sites. `.github/workflows/live-pages.yml` runs the tests, builds the site (`npm run build:site`) and publishes it to GitHub Pages on every push to `main`. The animation tool is at the root (`/animate/` forwards there, so old links work) and the live viewer is at `/live/`. chessart.me is NOT served from here: it is IONOS webspace deployed from the private repo mperchard/chessart-me, which carries copies of both builds at the same paths. One-time setup: in the repo, go to Settings → Pages → Source and choose **GitHub Actions**.
 
 The build uses relative paths, so it works both at `<user>.github.io/<repo>/` and on a custom domain. For `live.chessart.me`:
 1. Add a CNAME record for `live` pointing to `<user>.github.io` (in IONOS, where chessart.me's DNS lives).

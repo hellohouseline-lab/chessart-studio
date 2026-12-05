@@ -930,3 +930,33 @@ input[type="checkbox"] {
     padding: 20px 16px 100px;
   }
 }
+
+/* ---------- After a download: the shop link, and the image fallback ---------- */
+
+.button.shop-link {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  text-decoration: none;
+  font-size: 17px;
+  padding: 12px 16px;
+  line-height: 1.25;
+  text-wrap: balance;
+}
+
+/* Keep both dialogs inside a phone screen: a long heading word must not widen the grid track. */
+.overlay {
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+}
+
+@media (max-width: 480px) {
+  .dialog {
+    padding: 24px;
+  }
+
+  .dialog h2 {
+    font-size: 26px;
+  }
+}
