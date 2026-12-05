@@ -63,13 +63,18 @@ const FORMATS: Array<{ aspect: Aspect; use: string; w: number; h: number }> = [
 
 const firstClassic = Object.keys(classicGames)[0]!;
 
+const DEFAULT_STYLE = getStyle("brush-strokes");
+// The standard style's card comes first; the rest keep their order.
+const STYLE_ORDER = [DEFAULT_STYLE, ...styles.filter((s) => s.id !== DEFAULT_STYLE.id)];
+
 const state = {
   game: parseGame(classicGames[firstClassic]!),
   classic: firstClassic as string | null, // which classic is loaded, if any
   source: "classic" as "classic" | "pgn" | "lichess",
-  style: "classic-arcs",
-  theme: "dark",
-  palette: "classic",
+  // Brush Strokes is the standard look (5 Dec 2026), on its own paper and oils.
+  style: DEFAULT_STYLE.id,
+  theme: DEFAULT_STYLE.defaults?.theme ?? "paper",
+  palette: DEFAULT_STYLE.defaults?.palette ?? "oils",
   aspect: "9:16" as Aspect,
   fps: 30,
   length: 24, // target video length in seconds
@@ -150,7 +155,7 @@ $("source-classic").innerHTML = Object.entries(CLASSICS)
   .map(([key, c]) => `<button type="button" class="card" data-classic="${esc(key)}" aria-pressed="false"><span class="name">${esc(c.name)}</span><span class="meta">${esc(c.meta)}</span></button>`)
   .join("");
 
-$("styles").innerHTML = styles
+$("styles").innerHTML = STYLE_ORDER
   .map((s) => `<button type="button" class="card" data-style="${s.id}" aria-pressed="false"><canvas width="240" height="240" aria-hidden="true"></canvas><span class="name">${esc(s.name)}</span><span class="meta">${esc(STYLE_BLURBS[s.id] ?? "")}</span></button>`)
   .join("");
 
