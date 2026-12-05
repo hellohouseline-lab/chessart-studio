@@ -131,23 +131,50 @@ export class FrameRenderer {
       const h = TYPE.logo * u;
       const w = h * spec.logo.ratio;
       const brandSize = TYPE.brand * u;
-      const brand = "chessart.me";
       ctx.font = `500 ${brandSize}px ${FONT}`;
       ctx.fillStyle = theme.muted;
       if (a.align === "right") {
-        // Portrait/square: logo stacked over the URL, centred in a block ending at a.x.
+        // Portrait/square: logo stacked over the handle, centred in a block ending at a.x.
         const cx = a.x - a.width / 2;
         ctx.drawImage(spec.logo.image, cx - w / 2, a.y, w, h);
-        ctx.textAlign = "center";
-        ctx.fillText(brand, cx, a.y + h + brandSize * 1.3);
+        drawHandle(ctx, cx, a.y + h + brandSize * 1.3, brandSize, theme.muted, "center");
       } else {
-        // Landscape: logo with the URL beside it.
+        // Landscape: logo with the handle beside it.
         ctx.drawImage(spec.logo.image, a.x, a.y, w, h);
-        ctx.textAlign = "left";
-        ctx.fillText(brand, a.x + w + brandSize * 0.8, a.y + h / 2 + brandSize * 0.35);
+        drawHandle(ctx, a.x + w + brandSize * 0.8, a.y + h / 2 + brandSize * 0.35, brandSize, theme.muted, "left");
       }
     }
   }
+}
+
+// The Instagram handle, which is also the website: a small Instagram glyph, then "@chessart.me".
+export const HANDLE = "@chessart.me";
+
+function drawHandle(ctx: Ctx, x: number, baseline: number, size: number, colour: string, align: "left" | "center") {
+  ctx.save();
+  ctx.font = `500 ${size}px ${FONT}`;
+  const icon = size * 0.92;
+  const gap = size * 0.34;
+  const total = icon + gap + ctx.measureText(HANDLE).width;
+  const left = align === "center" ? x - total / 2 : x;
+  // Glyph: rounded square, lens, and the flash dot, centred on the lower-case height.
+  const top = baseline - size * 0.36 - icon / 2;
+  ctx.strokeStyle = colour;
+  ctx.fillStyle = colour;
+  ctx.lineWidth = icon * 0.1;
+  const inset = ctx.lineWidth / 2;
+  ctx.beginPath();
+  ctx.roundRect(left + inset, top + inset, icon - 2 * inset, icon - 2 * inset, icon * 0.28);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(left + icon / 2, top + icon / 2, icon * 0.22, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(left + icon * 0.75, top + icon * 0.25, icon * 0.06, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.textAlign = "left";
+  ctx.fillText(HANDLE, left + icon + gap, baseline);
+  ctx.restore();
 }
 
 function text(ctx: Ctx, value: string, a: TextAnchor, y: number) {

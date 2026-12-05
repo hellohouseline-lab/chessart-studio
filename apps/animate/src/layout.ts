@@ -53,9 +53,9 @@ export const TYPE = {
 export const LINE_GAP = 1.55; // line height as a multiple of font size
 
 const LOGO_RATIO = 331 / 467; // ChessArt_Logo_*.png
-const BRAND_EM = 6.9; // approximate width of "chessart.me" in ems
+const BRAND_EM = 9.2; // approximate width of the Instagram icon + "@chessart.me" in ems
 
-// Portrait/square headers stack the logo over "chessart.me"; this is that block's width.
+// Portrait/square headers stack the logo over the "@chessart.me" handle; this is that block's width.
 const logoBlockWidth = (u: number) => Math.max(TYPE.logo * LOGO_RATIO, TYPE.brand * BRAND_EM) * u;
 
 export function layoutFor({ width: W, height: H, text, artOnly }: FrameOptions): Layout {
