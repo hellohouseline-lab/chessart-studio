@@ -38,7 +38,7 @@ export interface Layout {
   players?: TextAnchor;
   counter?: TextAnchor;
   logo?: TextAnchor; // y is the top of the logo here
-  promo?: TextAnchor; // "Made with / chessart.me": y is the baseline of the small first line
+  promo?: TextAnchor; // "Make your game into art at / chessart.me": y is the baseline of the small first line
 }
 
 // Font sizes as fractions of Layout.unit, shared by layout and drawing.
@@ -49,13 +49,13 @@ export const TYPE = {
   counter: 0.05,
   logo: 0.075, // logo height
   brand: 0.022,
-  promoLead: 0.03, // "Made with" / "Turn your game into art at"
+  promoLead: 0.034, // "Make your game into art at"
   promo: 0.064, // "chessart.me": bigger than the title, it's what people share
 };
 
 export const LINE_GAP = 1.55; // line height as a multiple of font size
 
-// Height of the "Made with / chessart.me" block under the art, as a fraction of the unit.
+// Height of the "Make your game into art at / chessart.me" block under the art, as a fraction of the unit.
 const PROMO_H = 0.13;
 
 const LOGO_RATIO = 331 / 467; // ChessArt_Logo_*.png

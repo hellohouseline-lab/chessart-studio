@@ -128,8 +128,7 @@ export class FrameRenderer {
 
     if (layout.promo) {
       const a = layout.promo;
-      const finished = progress >= spec.scene.shapes.length;
-      const lead = finished ? "Turn your game into art at" : "Made with";
+      const lead = PROMO_LEAD;
       ctx.fillStyle = theme.muted;
       fitFont(ctx, lead, 500, TYPE.promoLead * u, a.width);
       text(ctx, lead, a, a.y);
@@ -162,6 +161,7 @@ export class FrameRenderer {
 // The Instagram handle, which is also the website: a small Instagram glyph, then "@chessart.me".
 export const HANDLE = "@chessart.me";
 export const PROMO_SITE = "chessart.me";
+export const PROMO_LEAD = "Make your game into art at"; // over the big "chessart.me", the whole video
 
 function drawHandle(ctx: Ctx, x: number, baseline: number, size: number, colour: string, align: "left" | "center") {
   ctx.save();
