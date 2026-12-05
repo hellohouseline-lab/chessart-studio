@@ -19,7 +19,7 @@ import {
 } from "@chessart/render";
 import { chesscomGames, chesscomUser, describe, type FoundGame } from "./chesscom";
 import { FrameRenderer, type FrameSpec, type Logo } from "./compose";
-import { download, encodeMp4, encodePngZip, pickAvcCodec, writePngFolder, type ExportJob } from "./export";
+import { download, encodeMp4, encodePngZip, IS_APPLE_WEBKIT, pickAvcCodec, writePngFolder, type ExportJob } from "./export";
 import { SIZES, type Aspect } from "./layout";
 import { durationOf, frameCount, perMoveFor, progressAt, type Timing } from "./timeline";
 
@@ -511,8 +511,12 @@ let lastFile: File | null = null;
 const canShareFile = (f: File) =>
   window.matchMedia("(pointer: coarse)").matches && typeof navigator.canShare === "function" && navigator.canShare({ files: [f] });
 
-function showDone(kind: "video" | "still" | "failed", detail = "") {
+// iPhone and iPad: a download lands in Files, not Photos. The share menu's "Save Video" puts it in Photos.
+const SAVE_VIA_SHARE = IS_APPLE_WEBKIT && window.matchMedia("(pointer: coarse)").matches;
+
+function showDone(kind: "ready" | "video" | "still" | "failed", detail = "") {
   const copy: [string, string] = {
+    ready: ["Your video is ready", "Save it to your camera roll, then post it anywhere. Free, no sign-up needed."],
     video: ["Your video is downloading", "It's in your downloads. Free to post anywhere, no sign-up needed."],
     still: ["Your image is downloading", "This browser can't make MP4 videos, so here is the finished art as an image. For the video, open chessart.me in Chrome or Edge."],
     failed: ["The video didn't work", `${detail ? detail + " " : ""}You can download the finished art as an image instead, or try Chrome or Edge.`],
@@ -521,22 +525,36 @@ function showDone(kind: "video" | "still" | "failed", detail = "") {
   $("doneText").textContent = copy[1];
   $("still").hidden = kind !== "failed";
   const share = kind !== "failed" && lastFile !== null && canShareFile(lastFile);
+  const save = kind === "ready";
+  $("saveVideo").hidden = !save;
+  $("downloadFile").hidden = !save;
   $("shareVideo").hidden = !share;
+  $("shareVideo").classList.toggle("secondary", save); // one dark button at a time
   $("shareHint").hidden = !share;
-  $("shopLink").classList.toggle("secondary", share); // one dark button at a time: Share comes first on phones
+  $("shareHint").textContent = save
+    ? "Both open your phone's share menu. Tap Save Video for your camera roll, or Instagram, then Story or Reel. Tag @chessart.me."
+    : "Opens your phone's share menu: pick Instagram, then Story or Reel. Tag @chessart.me.";
+  $("shopLink").classList.toggle("secondary", share);
   $("done").hidden = false;
-  (share ? $("shareVideo") : $("shopLink")).focus();
+  (save ? $("saveVideo") : share ? $("shareVideo") : $("shopLink")).focus();
 }
 $("doneClose").addEventListener("click", () => ($("done").hidden = true));
-$("shareVideo").addEventListener("click", async () => {
+async function shareFile() {
   if (!lastFile) return;
   try {
-    await navigator.share({ files: [lastFile], title: state.title || "ChessArt", text: "Made with chessart.me @chessart.me" });
+    // Files only: with text added, iOS offers fewer apps and Instagram can drop the video.
+    await navigator.share({ files: [lastFile] });
   } catch (e) {
-    // Closing the share menu is not an error; anything else, the file is already in their downloads.
-    if (!(e instanceof DOMException && e.name === "AbortError")) $("shareHint").textContent = "Sharing didn't work here. The video is in your downloads: post it from there.";
+    // Closing the share menu is not an error. Anything else: fall back to an ordinary download.
+    if (!(e instanceof DOMException && e.name === "AbortError")) {
+      download(lastFile, lastFile.name);
+      $("shareHint").textContent = "Sharing didn't work here, so the file is downloading instead.";
+    }
   }
-});
+}
+$("saveVideo").addEventListener("click", shareFile);
+$("shareVideo").addEventListener("click", shareFile);
+$("downloadFile").addEventListener("click", () => lastFile && download(lastFile, lastFile.name));
 $("still").addEventListener("click", async () => {
   await downloadStill();
   showDone("still");
@@ -595,11 +613,11 @@ async function exportMp4() {
       const blob = await makeMp4(onProgress, signal);
       const name = `${slug()}-${state.aspect.replace(":", "x")}.mp4`;
       lastFile = new File([blob], name, { type: "video/mp4" });
-      download(blob, name);
+      if (!(SAVE_VIA_SHARE && canShareFile(lastFile))) download(blob, name);
     },
     (message) => showDone("failed", message),
   );
-  if (ok) showDone("video");
+  if (ok) showDone(SAVE_VIA_SHARE && lastFile && canShareFile(lastFile) ? "ready" : "video");
 }
 
 $("exportMp4").addEventListener("click", exportMp4);

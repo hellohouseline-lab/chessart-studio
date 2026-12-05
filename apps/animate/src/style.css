@@ -960,3 +960,21 @@ input[type="checkbox"] {
     font-size: 26px;
   }
 }
+
+.done-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.text-button {
+  border: 0;
+  background: none;
+  padding: 8px 0;
+  color: var(--ink);
+  font: inherit;
+  font-size: 15px;
+  text-decoration: underline;
+  cursor: pointer;
+}

@@ -18,6 +18,10 @@ function checkAborted(signal?: AbortSignal) {
   if (signal?.aborted) throw new DOMException("Export cancelled", "AbortError");
 }
 
+// Safari, and every iPhone browser (they all run Apple's WebKit).
+export const IS_APPLE_WEBKIT = typeof navigator !== "undefined" && /Apple/.test(navigator.vendor ?? "");
+const PIXEL_FRAMES = IS_APPLE_WEBKIT;
+
 // H.264 High → Main → Baseline, level 4.2 (1080p at up to 60 fps).
 const AVC_CODECS = ["avc1.64002A", "avc1.4D002A", "avc1.42002A"];
 
@@ -49,14 +53,19 @@ export async function encodeMp4(job: ExportJob): Promise<Blob> {
   encoder.configure({ codec, width, height, framerate: fps, bitrate: 16e6, avc: { format: "avc" } });
 
   const canvas = new OffscreenCanvas(width, height);
-  const ctx = canvas.getContext("2d", { alpha: false })!;
+  const ctx = canvas.getContext("2d", { alpha: false, willReadFrequently: PIXEL_FRAMES })!;
   const frameUs = 1e6 / fps;
   try {
     for (let i = 0; i < frames; i++) {
       checkAborted(job.signal);
       if (failure) throw failure;
       job.renderFrame(ctx, i);
-      const frame = new VideoFrame(canvas, { timestamp: Math.round(i * frameUs), duration: Math.round(frameUs) });
+      const timing = { timestamp: Math.round(i * frameUs), duration: Math.round(frameUs) };
+      // Apple's WebKit (every browser on iPhone) can hand the encoder an empty frame when it reads the
+      // canvas directly, so there we pass the pixels themselves. Elsewhere the canvas is faster.
+      const frame = PIXEL_FRAMES
+        ? new VideoFrame(ctx.getImageData(0, 0, width, height).data, { ...timing, format: "RGBX", codedWidth: width, codedHeight: height })
+        : new VideoFrame(canvas, timing);
       encoder.encode(frame, { keyFrame: i % (fps * 2) === 0 });
       frame.close();
       // Keep the encoder queue short so memory stays flat on long games.
