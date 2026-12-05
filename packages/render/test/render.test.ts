@@ -135,6 +135,19 @@ describe("sceneToSVG", () => {
     expect(svg).toContain('fill="#262626"');
   });
 
+  // a1 is always a dark square: dark-checkers fills the light squares (h1), light-checkers the dark (a1).
+  it.each([
+    ["dark-checkers", "h1", "a1"],
+    ["light-checkers", "a1", "h1"],
+  ])("fills the right squares on %s", (theme, filled, empty) => {
+    const svg = sceneToSVG(buildScene(parseGame(classics["The Immortal Game"]!), { theme }), { width: 900, height: 900, rect });
+    const board = svg.match(/<g fill="#[0-9A-F]{6}">(.*?)<\/g>/)![1]!;
+    const at = (sq: string) => `<rect x="${(sq.charCodeAt(0) - 96) * 100 - 50}" y="750" width="100" height="100"/>`;
+    expect(board.match(/<rect /g)).toHaveLength(32);
+    expect(board, filled).toContain(at(filled));
+    expect(board, empty).not.toContain(at(empty));
+  });
+
   it("draws a move in flight as a partial lens", () => {
     const svg = sceneToSVG(scene, { width: 900, height: 900, rect, progress: 10.5 });
     const paths = svg.match(/<path d="[^"]+"/g)!;

@@ -45,7 +45,7 @@ export function sceneMarkup(scene: Scene, opts: BoardOptions & { idPrefix?: stri
     }
   }
   if ((opts.board ?? true) && theme.checker) {
-    const squares = checkerSquares().map((sq) => {
+    const squares = checkerSquares(theme.dark).map((sq) => {
       const p = toPx(rect, sq);
       return `<rect x="${n(p.x)}" y="${n(p.y)}" width="${n(unit)}" height="${n(unit)}"/>`;
     });

@@ -36,7 +36,7 @@ export function drawBoard(ctx: Ctx, scene: Scene, opts: BoardOptions): void {
   }
   if ((opts.board ?? true) && theme.checker) {
     ctx.fillStyle = theme.checker;
-    for (const sq of checkerSquares()) {
+    for (const sq of checkerSquares(theme.dark)) {
       const p = toPx(rect, sq);
       ctx.fillRect(p.x, p.y, unit, unit);
     }

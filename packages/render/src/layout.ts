@@ -24,12 +24,14 @@ export function toPx(rect: Rect, p: Pt): Pt {
   return { x: rect.x + p.x * k, y: rect.y + p.y * k };
 }
 
-// Squares that get the checker fill: the light squares (a8, h1, …), as on the prints.
-export function checkerSquares(): Pt[] {
+// Squares that get the checker fill. On a dark board the fill is lighter than the background, so it
+// marks the light squares (a8, h1, …), as on the prints; on a light board it is darker, so it marks
+// the dark ones (a1, h8, …). Either way a1 reads dark and each player has a light square on the right.
+export function checkerSquares(light = true): Pt[] {
   const out: Pt[] = [];
   for (let file = 1; file <= 8; file++) {
     for (let rank = 1; rank <= 8; rank++) {
-      if ((file + rank) % 2 === 1) out.push({ x: file - 0.5, y: FRAME_UNITS - rank - 0.5 });
+      if ((file + rank) % 2 === (light ? 1 : 0)) out.push({ x: file - 0.5, y: FRAME_UNITS - rank - 0.5 });
     }
   }
   return out;
