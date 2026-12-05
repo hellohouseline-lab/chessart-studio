@@ -499,10 +499,18 @@ async function downloadStill() {
   canvas.height = spec.height;
   new FrameRenderer(spec).render(canvas.getContext("2d")!, moves());
   const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, "image/png"));
-  if (blob) download(blob, `${slug()}-${state.aspect.replace(":", "x")}.png`);
+  if (!blob) return;
+  const name = `${slug()}-${state.aspect.replace(":", "x")}.png`;
+  lastFile = new File([blob], name, { type: "image/png" });
+  download(blob, name);
 }
 
 // After a download: what happened, the shop link, and the image fallback when the video failed.
+// The last file made, kept so phones can share it straight to Instagram from the done dialog.
+let lastFile: File | null = null;
+const canShareFile = (f: File) =>
+  window.matchMedia("(pointer: coarse)").matches && typeof navigator.canShare === "function" && navigator.canShare({ files: [f] });
+
 function showDone(kind: "video" | "still" | "failed", detail = "") {
   const copy: [string, string] = {
     video: ["Your video is downloading", "It's in your downloads. Free to post anywhere, no sign-up needed."],
@@ -512,10 +520,23 @@ function showDone(kind: "video" | "still" | "failed", detail = "") {
   $("doneTitle").textContent = copy[0];
   $("doneText").textContent = copy[1];
   $("still").hidden = kind !== "failed";
+  const share = kind !== "failed" && lastFile !== null && canShareFile(lastFile);
+  $("shareVideo").hidden = !share;
+  $("shareHint").hidden = !share;
+  $("shopLink").classList.toggle("secondary", share); // one dark button at a time: Share comes first on phones
   $("done").hidden = false;
-  $("shopLink").focus();
+  (share ? $("shareVideo") : $("shopLink")).focus();
 }
 $("doneClose").addEventListener("click", () => ($("done").hidden = true));
+$("shareVideo").addEventListener("click", async () => {
+  if (!lastFile) return;
+  try {
+    await navigator.share({ files: [lastFile], title: state.title || "ChessArt", text: "Made with chessart.me @chessart.me" });
+  } catch (e) {
+    // Closing the share menu is not an error; anything else, the file is already in their downloads.
+    if (!(e instanceof DOMException && e.name === "AbortError")) $("shareHint").textContent = "Sharing didn't work here. The video is in your downloads: post it from there.";
+  }
+});
 $("still").addEventListener("click", async () => {
   await downloadStill();
   showDone("still");
@@ -572,7 +593,9 @@ async function exportMp4() {
     "Making your video",
     async (onProgress, signal) => {
       const blob = await makeMp4(onProgress, signal);
-      download(blob, `${slug()}-${state.aspect.replace(":", "x")}.mp4`);
+      const name = `${slug()}-${state.aspect.replace(":", "x")}.mp4`;
+      lastFile = new File([blob], name, { type: "video/mp4" });
+      download(blob, name);
     },
     (message) => showDone("failed", message),
   );

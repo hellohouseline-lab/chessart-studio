@@ -28,7 +28,7 @@ export interface TextAnchor {
   x: number; // left edge, or right edge when align is "right"
   y: number; // baseline of the first line
   width: number;
-  align: "left" | "right";
+  align: "left" | "right" | "center";
 }
 
 export interface Layout {
@@ -38,6 +38,7 @@ export interface Layout {
   players?: TextAnchor;
   counter?: TextAnchor;
   logo?: TextAnchor; // y is the top of the logo here
+  promo?: TextAnchor; // "Made with / chessart.me": y is the baseline of the small first line
 }
 
 // Font sizes as fractions of Layout.unit, shared by layout and drawing.
@@ -48,9 +49,14 @@ export const TYPE = {
   counter: 0.05,
   logo: 0.075, // logo height
   brand: 0.022,
+  promoLead: 0.03, // "Made with" / "Turn your game into art at"
+  promo: 0.064, // "chessart.me": bigger than the title, it's what people share
 };
 
 export const LINE_GAP = 1.55; // line height as a multiple of font size
+
+// Height of the "Made with / chessart.me" block under the art, as a fraction of the unit.
+const PROMO_H = 0.13;
 
 const LOGO_RATIO = 331 / 467; // ChessArt_Logo_*.png
 const BRAND_EM = 9.2; // approximate width of the Instagram icon + "@chessart.me" in ems
@@ -73,15 +79,19 @@ export function layoutFor({ width: W, height: H, text, artOnly }: FrameOptions):
   // Portrait and square: header (title, logo) above the art, players and move counter below.
   const u = W;
   const margin = 0.06 * u;
+  // 9:16 goes in Stories and Reels: keep everything out of the top and bottom strips the app covers.
+  const vMargin = H / W > 1.5 ? 0.13 * H : margin;
   const headerH = hasTitle || hasLogo ? 0.15 * u : 0;
   const footerH = hasFooter ? 0.15 * u : 0;
-  const size = Math.floor(Math.min(W - 2 * margin, H - headerH - footerH - 2 * margin));
-  const top = (H - (headerH + size + footerH)) / 2;
+  const promoH = PROMO_H * u;
+  const size = Math.floor(Math.min(W - 2 * margin, H - headerH - footerH - promoH - 2 * vMargin));
+  const top = (H - (headerH + size + footerH + promoH)) / 2;
   const art = { x: Math.round((W - size) / 2), y: Math.round(top + headerH), size };
 
   // Line text up with the board's a- and h-file edges rather than the art frame.
-  const left = art.x + (art.size * 0.5) / 9;
-  const right = art.x + (art.size * 8.5) / 9;
+  // When the art is narrower than the frame (square, with the promo line), give the text the frame's width.
+  const left = Math.min(art.x + (art.size * 0.5) / 9, 0.1 * W);
+  const right = Math.max(art.x + (art.size * 8.5) / 9, 0.9 * W);
   const textW = right - left;
   const layout: Layout = { art, unit: u };
 
@@ -96,6 +106,8 @@ export function layoutFor({ width: W, height: H, text, artOnly }: FrameOptions):
     if (text.players) layout.players = { x: left, y: fy, width: textW * 0.62, align: "left" };
     if (text.counter) layout.counter = { x: right, y: fy + TYPE.counter * u * 0.25, width: textW * 0.36, align: "right" };
   }
+  // Always shown (it's the price of the free download), centred under everything else.
+  layout.promo = { x: W / 2, y: art.y + size + footerH + TYPE.promoLead * u * 1.4, width: textW, align: "center" };
   return layout;
 }
 
@@ -112,5 +124,7 @@ function landscape(W: number, H: number, hasTitle: boolean, hasFooter: boolean, 
   if (hasFooter && text.players) layout.players = { x, y: art.y + size * 0.42, width, align: "left" };
   if (hasFooter && text.counter) layout.counter = { x, y: art.y + size * 0.72, width, align: "left" };
   if (hasLogo) layout.logo = { x, y: art.y + size - TYPE.logo * u, width, align: "left" };
+  layout.promo = { x, y: art.y + size * (hasLogo ? 0.68 : 0.82), width, align: "left" };
+  if (layout.counter) layout.counter.y = art.y + size * 0.6;
   return layout;
 }

@@ -126,6 +126,18 @@ export class FrameRenderer {
       }
     }
 
+    if (layout.promo) {
+      const a = layout.promo;
+      const finished = progress >= spec.scene.shapes.length;
+      const lead = finished ? "Turn your game into art at" : "Made with";
+      ctx.fillStyle = theme.muted;
+      fitFont(ctx, lead, 500, TYPE.promoLead * u, a.width);
+      text(ctx, lead, a, a.y);
+      ctx.fillStyle = theme.foreground;
+      fitFont(ctx, PROMO_SITE, 800, TYPE.promo * u, a.width);
+      text(ctx, PROMO_SITE, a, a.y + TYPE.promo * u * 1.12);
+    }
+
     if (layout.logo && spec.logo) {
       const a = layout.logo;
       const h = TYPE.logo * u;
@@ -149,6 +161,7 @@ export class FrameRenderer {
 
 // The Instagram handle, which is also the website: a small Instagram glyph, then "@chessart.me".
 export const HANDLE = "@chessart.me";
+export const PROMO_SITE = "chessart.me";
 
 function drawHandle(ctx: Ctx, x: number, baseline: number, size: number, colour: string, align: "left" | "center") {
   ctx.save();
